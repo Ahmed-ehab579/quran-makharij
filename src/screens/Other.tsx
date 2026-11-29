@@ -85,7 +85,7 @@ export function Credits() {
         <p>Recitation: Ahmed (ḥāfiẓ, holds an ijazah). Recordings are not added yet; you hear placeholder tones. No text-to-speech is ever used.</p>
         <p>Content follows Ibn al-Jazari's 17 makharij and is <b>pending ijazah review</b>. Ijazah chain: to be added.</p>
         <h2>Artwork</h2>
-        <p>The side view of the head, the tongue animation and the makhraj map were drawn in code for this app. No third-party images are used.</p>
+        <p>The side view of the head is Figure 994 from <i>Gray's Anatomy of the Human Body</i> (Henry Gray, 20th edition, 1918), which is in the public domain. It was tinted, and its tongue and soft palate were replaced with moving parts drawn in code for this app, along with the makhraj map.</p>
         <h2>Fonts and software</h2>
         <ul>
           <li>Amiri Quran, by Khaled Hosny. SIL Open Font License 1.1.</li>

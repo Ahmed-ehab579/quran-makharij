@@ -1,14 +1,15 @@
-// Geometry of the 2D side cross-section (midsagittal view, face looking left).
-// All coordinates live in a 400 x 440 SVG viewBox. Everything here is drawn
-// in code by the app, so there is no third-party artwork to licence.
+// Geometry of the side cross-section. The background is Gray's Anatomy (1918)
+// fig. 994, public domain, tinted (public/head-bg.jpg, made by tools/make_background.py).
+// Coordinates are in the original 600 x 861 picture's pixels; the face looks RIGHT.
+// The app draws the moving parts (tongue, soft palate, glottis) on top.
 
 export type Pt = [number, number]
 
 /** One articulatory pose. The app animates by blending between poses. */
 export interface Pose {
-  /** Upper surface of the tongue, 9 points from tip to root, in absolute coordinates. */
+  /** Upper surface of the tongue, 9 points from tip to root. */
   tongue: Pt[]
-  /** Jaw opening in degrees (0 = teeth together). */
+  /** Jaw opening (kept for future use; the background jaw does not move). */
   jaw: number
   /** Soft palate: 0 = lowered (air can pass through the nose), 1 = raised (nose closed). */
   velum: number
@@ -16,25 +17,13 @@ export interface Pose {
   glottis: number
   /** Vocal fold vibration: 0 = none, 1 = buzzing. */
   voice: number
-  /** Lip rounding / protrusion: 0 = neutral, 1 = rounded. */
+  /** Lip rounding (not drawn on the picture yet). */
   lips: number
-  /** Epiglottis / tongue-root pull toward the back throat wall: 0 = rest, 1 = retracted. */
+  /** Tongue-root pull toward the back throat wall: 0 = rest, 1 = retracted. */
   epi: number
 }
 
-export const JAW_CENTER: Pt = [250, 160]
-
-export function rotate(p: Pt, deg: number, c: Pt = JAW_CENTER): Pt {
-  const a = (-deg * Math.PI) / 180
-  const dx = p[0] - c[0]
-  const dy = p[1] - c[1]
-  return [c[0] + dx * Math.cos(a) - dy * Math.sin(a), c[1] + dx * Math.sin(a) + dy * Math.cos(a)]
-}
-
-/** Rotate a point by a fraction (weight) of the jaw angle. */
-export function jawPt(p: Pt, jaw: number, w = 1): Pt {
-  return rotate(p, jaw * w)
-}
+export const VIEW = { x: 150, y: 90, w: 450, h: 630 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const lerpPt = (a: Pt, b: Pt, t: number): Pt => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
@@ -67,140 +56,98 @@ export function smoothPath(pts: Pt[], closed = false, tension = 0.5): string {
   return closed ? d + 'Z' : d
 }
 
-/** Floor of the mouth under the tongue (moves with the jaw). [point, jaw weight] */
-export const TONGUE_FLOOR: [Pt, number][] = [
-  [[234, 294], 0.15],
-  [[200, 288], 0.5],
-  [[150, 272], 0.8],
-  [[110, 256], 1],
-  [[86, 244], 1],
-  [[77, 234], 1],
-]
+/** Floor of the tongue, from the root round to under the tip (fixed: it sits on the floor-of-mouth muscles). */
+export const TONGUE_FLOOR: Pt[] = [[257, 500], [272, 524], [330, 536], [396, 533], [430, 512], [434, 478], [438, 444], [446, 418]]
 
-/** Tongue outline: upper surface (pose) + floor (jaw). */
 export function tonguePath(pose: Pose): string {
-  const floor = TONGUE_FLOOR.map(([p, w]) => jawPt(p, pose.jaw, w))
-  return smoothPath([...pose.tongue, ...floor], true, 0.45)
+  return smoothPath([...pose.tongue, ...TONGUE_FLOOR], true, 0.42)
+}
+
+/** Soft palate outline, lowered (as in the picture) and raised (sealing the nose). */
+const VELUM_LOW: Pt[] = [[308, 299], [278, 304], [254, 320], [240, 348], [234, 378], [236, 394], [248, 397], [256, 372], [270, 344], [292, 328], [308, 320]]
+const VELUM_HIGH: Pt[] = [[308, 299], [280, 293], [254, 296], [232, 306], [223, 319], [234, 331], [246, 344], [254, 344], [262, 333], [284, 326], [308, 320]]
+export function velumPts(v: number): Pt[] {
+  return VELUM_LOW.map((p, i) => lerpPt(p, VELUM_HIGH[i], v))
 }
 
 // ---------------------------------------------------------------------------
 // Poses. Tongue points: tip, blade, front, mid, dorsum, back, backlow, root1, root2
+// Roof of the mouth on the picture: about y 318 from x 300 to 430, gum ridge 440-455.
 // ---------------------------------------------------------------------------
 
-const base = { velum: 1, glottis: 0.5, voice: 0, lips: 0, epi: 0 }
+const base = { velum: 1, glottis: 0.5, voice: 0, lips: 0, epi: 0, jaw: 0 }
 
 export const REST: Pose = {
-  ...base,
-  velum: 0.15,
-  glottis: 0.8,
-  jaw: 2,
-  tongue: [[77, 224], [90, 215], [110, 205], [138, 197], [170, 193], [200, 198], [222, 213], [236, 238], [240, 266]],
+  ...base, velum: 0, glottis: 0.8,
+  tongue: [[454, 390], [438, 374], [412, 358], [378, 347], [342, 342], [306, 350], [278, 372], [262, 410], [258, 455]],
 }
 
-/** Tongue back raised toward the soft palate: the heavy (tafkhim) cue. */
+/** Back of the tongue raised toward the soft palate: the heavy (tafkhim) cue. */
 export function makeHeavy(p: Pose, amount = 1): Pose {
-  const lift: Pt[] = [[0, 0], [0, 0], [0, -2], [0, -5], [2, -11], [4, -14], [6, -10], [6, -4], [4, 0]]
-  return { ...p, tongue: p.tongue.map((q, i) => [q[0] + lift[i][0] * amount, q[1] + lift[i][1] * amount]) }
+  const lift: Pt[] = [[0, 0], [0, 0], [0, -2], [0, -6], [-2, -13], [-3, -17], [-5, -12], [-6, -5], [-4, 0]]
+  return { ...p, tongue: p.tongue.map((q, i) => [q[0] + lift[i][0] * amount, Math.max(323, q[1] + lift[i][1] * amount)] as Pt) }
 }
 
 /** Vowel targets after the release. */
 export const VOWELS: Record<string, Pose> = {
-  fatha: { ...base, jaw: 8, tongue: [[80, 230], [94, 222], [114, 213], [142, 205], [172, 202], [202, 206], [224, 220], [236, 242], [240, 268]] },
-  alif: { ...base, jaw: 10, tongue: [[81, 234], [95, 226], [115, 217], [143, 209], [173, 206], [203, 209], [225, 222], [237, 243], [240, 268]] },
-  kasra: { ...base, jaw: 4, tongue: [[78, 225], [90, 212], [108, 199], [134, 189], [164, 188], [196, 196], [220, 214], [234, 240], [240, 266]] },
-  damma: { ...base, jaw: 5, lips: 1, tongue: [[80, 228], [94, 221], [114, 211], [142, 202], [174, 196], [204, 197], [228, 210], [242, 236], [244, 266]] },
+  fatha: { ...base, tongue: [[452, 398], [436, 388], [410, 376], [376, 366], [340, 362], [304, 368], [278, 388], [263, 420], [258, 458]] },
+  alif: { ...base, tongue: [[451, 403], [435, 394], [409, 383], [375, 373], [339, 369], [303, 374], [277, 392], [262, 422], [258, 458]] },
+  kasra: { ...base, tongue: [[455, 392], [441, 372], [418, 352], [386, 337], [350, 336], [312, 348], [284, 372], [266, 412], [259, 455]] },
+  damma: { ...base, lips: 1, tongue: [[452, 397], [436, 387], [410, 372], [376, 359], [338, 350], [302, 352], [272, 370], [256, 408], [254, 455]] },
   hold: REST,
 }
 
 /** Contact (closure / narrowing) pose for each articulation type. */
 export const CONTACTS: Record<string, Pose> = {
-  // ء: glottis shut tight, mouth neutral
-  glottal_stop: { ...base, jaw: 5, glottis: 0, tongue: REST.tongue },
-  // ه: glottis open, air flows freely
-  glottal_open: { ...base, jaw: 5, glottis: 1, tongue: REST.tongue },
-  // ع ح: middle of the throat narrows (tongue root + epiglottis pulled back)
-  pharyngeal: {
-    ...base, jaw: 5, epi: 1,
-    tongue: [[78, 226], [92, 218], [112, 209], [140, 201], [172, 199], [204, 204], [232, 220], [254, 244], [258, 268]],
-  },
-  // غ خ: tongue back rises toward the uvula and the top of the throat, without touching
-  uvular_narrow: {
-    ...base, jaw: 5,
-    tongue: [[79, 226], [92, 218], [112, 208], [140, 198], [172, 190], [206, 184], [236, 186], [252, 206], [250, 244]],
-  },
-  // ق: deepest back of tongue closes against the soft palate / uvula area
-  uvular_stop: {
-    ...base, jaw: 4,
-    tongue: [[79, 225], [92, 217], [112, 206], [140, 194], [174, 184], [208, 177], [232, 180], [250, 200], [248, 240]],
-  },
-  // ك: back of tongue closes a little further forward, on the soft palate
-  velar_stop: {
-    ...base, jaw: 3,
-    tongue: [[78, 224], [91, 214], [110, 201], [138, 186], [170, 176], [200, 171], [222, 180], [238, 206], [242, 246]],
-  },
-  // ض: sides of tongue along the upper molars, tongue body raised (itbaq)
-  lateral_molar: {
-    ...base, jaw: 3,
-    tongue: [[76, 222], [90, 208], [108, 193], [136, 180], [168, 174], [200, 175], [226, 188], [244, 214], [246, 250]],
-  },
-  // ر: tip (and a little of its upper surface) taps the gum ridge
-  alveolar_tap: {
-    ...base, jaw: 4,
-    tongue: [[88, 194], [100, 196], [116, 202], [140, 199], [170, 196], [200, 200], [222, 214], [236, 238], [240, 266]],
-  },
-  // ت د: tip on the roots of the upper front teeth, tongue body low
-  dental_root: {
-    ...base, jaw: 3,
-    tongue: [[79, 199], [92, 202], [112, 204], [140, 199], [170, 196], [200, 200], [222, 214], [236, 238], [240, 266]],
-  },
-  // ط: same tip contact, whole tongue raised like a tray to the palate (itbaq)
-  dental_root_raised: {
-    ...base, jaw: 3,
-    tongue: [[79, 199], [90, 193], [106, 185], [132, 175], [164, 170], [196, 171], [222, 182], [242, 208], [246, 248]],
-  },
-  // س: tip near the lower front teeth, narrow channel, teeth almost closed
-  sibilant_low: {
-    ...base, jaw: 1,
-    tongue: [[70, 214], [82, 203], [100, 196], [130, 194], [164, 194], [198, 199], [222, 214], [236, 238], [240, 266]],
-  },
-  // ص: same tip, tongue body raised (itbaq)
-  sibilant_low_raised: {
-    ...base, jaw: 1,
-    tongue: [[70, 214], [82, 202], [100, 192], [130, 178], [164, 172], [196, 173], [222, 184], [242, 210], [246, 248]],
-  },
+  glottal_stop: { ...base, glottis: 0, tongue: REST.tongue },
+  glottal_open: { ...base, glottis: 1, tongue: REST.tongue },
+  // ع ح: tongue root pulls back toward the back wall of the middle throat
+  pharyngeal: { ...base, epi: 1, tongue: [[453, 393], [437, 381], [411, 368], [378, 357], [340, 355], [303, 362], [268, 386], [238, 424], [234, 460]] },
+  // غ خ: back of tongue rises toward the uvula / top of the throat, leaving a narrow gap
+  uvular_narrow: { ...base, tongue: [[452, 393], [436, 381], [411, 367], [378, 352], [341, 340], [302, 333], [268, 338], [248, 366], [248, 424]] },
+  // ق: deepest back of tongue closes on the soft palate near the uvula
+  uvular_stop: { ...base, tongue: [[452, 392], [436, 380], [411, 364], [378, 346], [340, 334], [300, 327], [268, 332], [246, 358], [250, 418]] },
+  // ك: back of tongue closes on the soft palate, a little further forward
+  velar_stop: { ...base, tongue: [[453, 390], [437, 376], [413, 357], [380, 337], [344, 325], [306, 324], [281, 334], [262, 366], [258, 424]] },
+  // ض: sides of tongue on the upper molars (side, not in this cut), tongue body raised
+  lateral_molar: { ...base, tongue: [[454, 388], [438, 368], [416, 346], [384, 329], [346, 323], [308, 325], [278, 340], [258, 378], [254, 430]] },
+  // ر: tip (and a little of its upper surface) on the gum ridge
+  alveolar_tap: { ...base, tongue: [[449, 331], [434, 334], [410, 345], [378, 350], [342, 347], [306, 354], [279, 375], [263, 411], [258, 455]] },
+  // ت د: tip on the roots of the upper front teeth, body low
+  dental_root: { ...base, tongue: [[457, 345], [442, 350], [414, 356], [380, 352], [343, 348], [307, 354], [279, 375], [263, 411], [258, 455]] },
+  // ط: same tip, whole tongue raised like a tray to the palate
+  dental_root_raised: { ...base, tongue: [[457, 345], [440, 334], [416, 326], [386, 323], [350, 322], [312, 324], [282, 335], [259, 368], [254, 428]] },
+  // س: tip near the lower front teeth, narrow channel
+  sibilant_low: { ...base, tongue: [[455, 390], [448, 362], [428, 349], [392, 346], [352, 346], [310, 354], [281, 376], [264, 412], [258, 455]] },
+  // ص: same tip, tongue body raised
+  sibilant_low_raised: { ...base, tongue: [[455, 390], [448, 360], [428, 342], [392, 327], [352, 323], [312, 325], [282, 337], [259, 371], [254, 428]] },
   // ذ: tip to the edges of the upper front teeth
-  interdental: {
-    ...base, jaw: 4,
-    tongue: [[60, 217], [74, 213], [96, 208], [128, 200], [164, 196], [198, 200], [222, 214], [236, 238], [240, 266]],
-  },
-  // ظ: same tip, tongue body raised (itbaq)
-  interdental_raised: {
-    ...base, jaw: 4,
-    tongue: [[60, 217], [74, 212], [96, 202], [128, 184], [162, 174], [196, 174], [222, 186], [242, 210], [246, 248]],
-  },
+  interdental: { ...base, tongue: [[474, 383], [456, 376], [430, 367], [392, 356], [351, 350], [310, 356], [281, 377], [264, 412], [258, 455]] },
+  // ظ: same tip, tongue body raised
+  interdental_raised: { ...base, tongue: [[474, 383], [456, 372], [430, 352], [392, 332], [352, 324], [312, 326], [282, 338], [259, 371], [254, 428]] },
 }
 
 // ---------------------------------------------------------------------------
-// The 17 makharij zones (Ibn al-Jazari), placed on the drawing.
+// The 17 makharij zones (Ibn al-Jazari), placed on the picture.
 // ---------------------------------------------------------------------------
 export interface Zone { n: number; x: number; y: number; rx: number; ry: number; dashed?: boolean }
 
 export const ZONES: Record<number, Zone> = {
-  1: { n: 1, x: 214, y: 236, rx: 16, ry: 30, dashed: true },
-  2: { n: 2, x: 251, y: 334, rx: 12, ry: 7 },
-  3: { n: 3, x: 258, y: 262, rx: 10, ry: 14 },
-  4: { n: 4, x: 256, y: 206, rx: 10, ry: 12 },
-  5: { n: 5, x: 236, y: 186, rx: 11, ry: 9 },
-  6: { n: 6, x: 211, y: 175, rx: 10, ry: 8 },
-  7: { n: 7, x: 148, y: 171, rx: 18, ry: 7 },
-  8: { n: 8, x: 168, y: 181, rx: 30, ry: 6, dashed: true },
-  9: { n: 9, x: 104, y: 186, rx: 7, ry: 6 },
-  10: { n: 10, x: 92, y: 191, rx: 6, ry: 5 },
-  11: { n: 11, x: 89, y: 195, rx: 7, ry: 6 },
-  12: { n: 12, x: 79, y: 200, rx: 6, ry: 6 },
-  13: { n: 13, x: 69, y: 213, rx: 6, ry: 6 },
-  14: { n: 14, x: 60, y: 216, rx: 5, ry: 5 },
-  15: { n: 15, x: 52, y: 221, rx: 6, ry: 6 },
-  16: { n: 16, x: 42, y: 214, rx: 6, ry: 9 },
-  17: { n: 17, x: 120, y: 150, rx: 40, ry: 12, dashed: true },
+  1: { n: 1, x: 246, y: 440, rx: 13, ry: 40, dashed: true },
+  2: { n: 2, x: 300, y: 660, rx: 18, ry: 8 },
+  3: { n: 3, x: 238, y: 470, rx: 10, ry: 16 },
+  4: { n: 4, x: 238, y: 410, rx: 10, ry: 14 },
+  5: { n: 5, x: 262, y: 337, rx: 12, ry: 9 },
+  6: { n: 6, x: 302, y: 326, rx: 11, ry: 8 },
+  7: { n: 7, x: 368, y: 320, rx: 20, ry: 7 },
+  8: { n: 8, x: 380, y: 330, rx: 34, ry: 6, dashed: true },
+  9: { n: 9, x: 431, y: 322, rx: 8, ry: 6 },
+  10: { n: 10, x: 441, y: 327, rx: 7, ry: 6 },
+  11: { n: 11, x: 449, y: 333, rx: 8, ry: 7 },
+  12: { n: 12, x: 458, y: 346, rx: 7, ry: 7 },
+  13: { n: 13, x: 457, y: 389, rx: 7, ry: 7 },
+  14: { n: 14, x: 474, y: 382, rx: 6, ry: 6 },
+  15: { n: 15, x: 485, y: 395, rx: 7, ry: 7 },
+  16: { n: 16, x: 507, y: 386, rx: 8, ry: 12 },
+  17: { n: 17, x: 420, y: 240, rx: 50, ry: 16, dashed: true },
 }

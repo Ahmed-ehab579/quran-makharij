@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import VocalTract from '../vocal/VocalTract'
-import { KEYFRAMES, buildTrack, sample } from '../vocal/timeline'
+import { buildTrack, keyframeTimes, sample } from '../vocal/timeline'
 import { Clip, Letter, SIFAT_INFO, byGlyph, clipsFor, isHeavy } from '../data/letters'
-import { letterClipBase, playClip, stopAll } from '../audio'
+import { Timing, getTiming, letterClipBase, playClip, stopAll } from '../audio'
 import { markLetter, useStore } from '../store'
 import { Ar, DraftNote, PlaceholderTag, Sheet, TopBar, Translit, WeightBadge, go } from '../ui'
 
@@ -11,7 +11,8 @@ type Speed = 1 | 0.75 | 0.5
 export default function LetterScreen({ letter }: { letter: Letter }) {
   const clips = useMemo(() => clipsFor(letter), [letter])
   const [clip, setClip] = useState<Clip>(clips[1])
-  const [p, setP] = useState<number>(KEYFRAMES[2].at)
+  const [timing, setTiming] = useState<Timing>({ onset: 0.05, offset: 0.95, duration: 1, placeholder: true })
+  const [t, setT] = useState<number | null>(null) // null = show the contact frame
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState<Speed>(1)
   const [placeholder, setPlaceholder] = useState(false)
@@ -22,51 +23,68 @@ export default function LetterScreen({ letter }: { letter: Letter }) {
   const raf = useRef(0)
   const run = useRef(0)
 
-  useEffect(() => { setClip(clips[1]); setP(KEYFRAMES[2].at) }, [clips])
+  useEffect(() => { setClip(clips[1]); setT(null) }, [clips])
   useEffect(() => () => { cancelAnimationFrame(raf.current); stopAll() }, [])
+  // measure where the voice is in this clip, so the contact lands on the sound
+  useEffect(() => {
+    let alive = true
+    getTiming(letterClipBase(letter.id, clip.key)).then((x) => { if (alive) { setTiming(x); setPlaceholder(x.placeholder) } })
+    return () => { alive = false }
+  }, [letter, clip])
 
   // Idle loop for vibration / airflow shimmer
   useEffect(() => {
     if (reduce) return
     let id = 0
-    const tick = (t: number) => { setNow(t); id = requestAnimationFrame(tick) }
+    const tick = (x: number) => { setNow(x); id = requestAnimationFrame(tick) }
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
   }, [reduce])
 
-  const track = useMemo(() => buildTrack(letter, clip), [letter, clip])
-  const { pose, flowing } = sample(track, p)
+  const track = useMemo(() => buildTrack(letter, clip, timing), [letter, clip, timing])
+  const keyTimes = keyframeTimes(track)
+  const contactT = keyTimes.find((k) => k.label === 'Contact')?.t ?? 0
+  const shownT = t ?? contactT
+  const { pose, flowing } = sample(track, shownT)
 
   async function play(c = clip) {
     const myRun = ++run.current
     cancelAnimationFrame(raf.current)
+    stopAll()
     setPlaying(true)
-    const muted = speed === 0.5
-    const res = await playClip(letterClipBase(letter.id, c.key), speed === 0.5 ? 1 : speed, 1.6, muted)
-    if (myRun !== run.current) return
-    setPlaceholder(res.placeholder)
-    const dur = (speed === 0.5 ? res.duration * 2 : res.duration) * 1000
-    if (reduce) {
-      setP(KEYFRAMES[2].at)
-      await res.done
-      if (myRun === run.current) setPlaying(false)
-    } else {
-      const start = performance.now()
-      const step = (t: number) => {
-        if (myRun !== run.current) return
-        const q = Math.min(1, (t - start) / dur)
-        setP(q)
-        if (q < 1) raf.current = requestAnimationFrame(step)
-        else { setPlaying(false); setP(KEYFRAMES[2].at) }
-      }
-      raf.current = requestAnimationFrame(step)
-    }
     markLetter(letter.id, { watched: true })
+    const base = letterClipBase(letter.id, c.key)
+    const tm = await getTiming(base)
+    if (myRun !== run.current) return
+    const tr = buildTrack(letter, c, tm)
+    setTiming(tm)
+    setPlaceholder(tm.placeholder)
+    const stretch = speed === 1 ? 1 : speed === 0.75 ? 1 / 0.75 : 2 // animation time scale
+    if (reduce) {
+      setT(null)
+      const r = await playClip(base, speed === 0.5 ? 1 : speed, tm.duration, speed === 0.5)
+      await r.done
+      if (myRun === run.current) setPlaying(false)
+      return
+    }
+    // the tongue moves into place first, then the voice starts
+    window.setTimeout(() => {
+      if (myRun === run.current && speed !== 0.5) playClip(base, speed, tm.duration)
+    }, tr.audioStart * stretch * 1000)
+    const start = performance.now()
+    const step = (x: number) => {
+      if (myRun !== run.current) return
+      const tt = (x - start) / 1000 / stretch
+      setT(Math.min(tt, tr.total))
+      if (tt < tr.total) raf.current = requestAnimationFrame(step)
+      else { setPlaying(false); setT(null) }
+    }
+    raf.current = requestAnimationFrame(step)
   }
 
   function stop() { run.current++; cancelAnimationFrame(raf.current); stopAll(); setPlaying(false) }
 
-  function pick(c: Clip) { stop(); setClip(c); setP(KEYFRAMES[2].at); play(c) }
+  function pick(c: Clip) { stop(); setClip(c); setT(null); play(c) }
 
   const pair = letter.pair
   const confusedLetters = letter.confused.map((g) => byGlyph(g)).filter(Boolean) as Letter[]
@@ -104,11 +122,11 @@ export default function LetterScreen({ letter }: { letter: Letter }) {
               </button>
             ))}
           </div>
-          <input type="range" min={0} max={1000} value={Math.round(p * 1000)} aria-label="Scrub the animation"
-            onChange={(e) => { stop(); setP(+e.target.value / 1000) }} />
+          <input type="range" min={0} max={1000} value={Math.round((shownT / track.total) * 1000)} aria-label="Scrub the animation"
+            onChange={(e) => { stop(); setT((+e.target.value / 1000) * track.total) }} />
           <div className="keyframes">
-            {KEYFRAMES.map((k) => (
-              <button key={k.label} className={Math.abs(p - k.at) < 0.04 ? 'on' : ''} onClick={() => { stop(); setP(k.at) }}>{k.label}</button>
+            {keyTimes.map((k) => (
+              <button key={k.label} className={Math.abs(shownT - k.t) < 0.03 ? 'on' : ''} onClick={() => { stop(); setT(k.t) }}>{k.label}</button>
             ))}
           </div>
         </div>

@@ -145,3 +145,44 @@ export class Recorder {
     })
   }
 }
+
+// ---------------------------------------------------------------------------
+// Voice timing: where the sound starts and stops inside a recording, so the
+// animation can put the tongue contact exactly on the sound.
+// ---------------------------------------------------------------------------
+export interface Timing { onset: number; offset: number; duration: number; placeholder: boolean }
+const timings = new Map<string, Promise<Timing>>()
+
+export function getTiming(base: string, fallbackSeconds = 1.0): Promise<Timing> {
+  if (!timings.has(base)) timings.set(base, measure(base, fallbackSeconds))
+  return timings.get(base)!
+}
+
+async function measure(base: string, fallbackSeconds: number): Promise<Timing> {
+  const fallback = { onset: 0.05, offset: fallbackSeconds - 0.05, duration: fallbackSeconds, placeholder: true }
+  const url = await resolveClip(base)
+  if (!url) return fallback
+  try {
+    const buf = await (await fetch(url)).arrayBuffer()
+    const OAC = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext
+    const ac = new OAC(1, 44100, 44100)
+    const audio = await new Promise<AudioBuffer>((res, rej) => ac.decodeAudioData(buf, res, rej))
+    const x = audio.getChannelData(0)
+    const sr = audio.sampleRate
+    const win = Math.round(sr * 0.01)
+    const rms: number[] = []
+    for (let i = 0; i + win <= x.length; i += win) {
+      let s = 0
+      for (let j = i; j < i + win; j++) s += x[j] * x[j]
+      rms.push(Math.sqrt(s / win))
+    }
+    const peak = Math.max(...rms)
+    const thr = Math.max(peak * 0.06, 0.003) // about 25 dB below the peak
+    const first = rms.findIndex((v) => v > thr)
+    let last = rms.length - 1
+    while (last > 0 && rms[last] <= thr) last--
+    return { onset: Math.max(0, first) * 0.01, offset: (last + 1) * 0.01, duration: audio.duration, placeholder: false }
+  } catch {
+    return { ...fallback, duration: fallbackSeconds, placeholder: false }
+  }
+}
