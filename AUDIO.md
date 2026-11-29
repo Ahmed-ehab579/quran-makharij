@@ -39,3 +39,17 @@ The full list of items with their Arabic is in `src/data/trainer.ts`.
 1. Open the repo on github.com, go to `public/audio/`, click **Add file → Upload files**.
 2. Drag the folder (e.g. `ra` with its 7 files) in, then **Commit changes**.
 3. Ask Claude to redeploy, or run `npm run deploy` (see README).
+
+## How clips are processed (Claude does this for you)
+
+Send the raw recordings (video or audio, any phone format). Each one is:
+trimmed to about 60 ms of silence at each end, set to the same loudness
+(−16 LUFS, peaks limited), converted to mono AAC `.m4a` at 96 kbps, and placed
+under the right name. Originals are kept in the project files under
+`audio-originals/<letter-id>/`.
+
+## Recorded so far
+
+| Letter | Clips |
+|---|---|
+| ع (`ayn`) | all 7: sukun, alif, fatha, kasra, damma, word1 نَعْبُدُ, word2 الْعَالَمِينَ |

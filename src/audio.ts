@@ -15,6 +15,13 @@ export async function resolveClip(base: string): Promise<string | null> {
   if (found.has(base)) return found.get(base)!
   for (const ext of EXTS) {
     const url = `${base}.${ext}`
+    // Offline: the service worker has the file cached
+    try {
+      if ('caches' in window && (await caches.match(url, { ignoreSearch: true }))) {
+        found.set(base, url)
+        return url
+      }
+    } catch { /* cache API unavailable */ }
     try {
       const r = await fetch(url, { method: 'HEAD', cache: 'no-cache' })
       const type = r.headers.get('content-type') || ''
