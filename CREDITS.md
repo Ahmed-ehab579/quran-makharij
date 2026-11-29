@@ -2,8 +2,7 @@
 
 | Asset | Source | Licence | Notes |
 |---|---|---|---|
-| Side view of the head (background) | Gray's Anatomy of the Human Body, 20th ed. (1918), fig. 994, Henry Gray | Public domain | Tinted, labels and static tongue/soft palate removed by tools/make_background.py |
-| Moving tongue, soft palate, glottis, makhraj map, app icon | Drawn in code for this app (src/vocal) | Own work | |
+| Head cross-section, tongue animation, makhraj map, app icon | Drawn in code for this app (src/vocal) | Own work | No third-party images used |
 | Amiri Quran font | Khaled Hosny, via @fontsource/amiri-quran | SIL OFL 1.1 | Quranic words |
 | Noto Naskh Arabic font | Google, via @fontsource/noto-naskh-arabic | SIL OFL 1.1 | Letters, chips |
 | Inter font | Rasmus Andersson, via @fontsource/inter | SIL OFL 1.1 | Interface text |

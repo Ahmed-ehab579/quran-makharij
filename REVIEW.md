@@ -16,7 +16,7 @@ The app shows a "Draft · pending ijazah review" note on every letter.
 - [ ] Recording "leaked" syllables (never Quranic words) for trainer step 1
 
 ## New in the build (also needs your eye)
-- [ ] Tongue and soft-palate poses for all 17 letters on the Gray's Anatomy picture (src/vocal/geometry.ts, CONTACTS). The jaw and lips do not move yet.
+- [ ] Tongue, jaw and soft-palate poses for all 17 letters (src/vocal/geometry.ts, CONTACTS)
 - [ ] ض drawing: tongue body raised; the molar contact is at the side, so it is shown dashed
 - [ ] Voice layer: shows the vocal folds buzzing for every مجهور letter, including ق and ط
 - [ ] Plain-English meaning of each ṣifah (src/data/letters.ts, SIFAT_INFO)
