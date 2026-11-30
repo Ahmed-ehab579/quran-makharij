@@ -6,7 +6,7 @@ export interface LetterProgress { watched?: boolean; drill?: boolean; said?: boo
 export interface State {
   letters: Record<string, LetterProgress>
   trainer: Record<string, Record<number, number>> // pattern -> step -> best score (0-5)
-  settings: { translit: boolean; reduceMotion: boolean; holdToRecord: boolean; arabicScale: number; welcomed: boolean; lastLetter?: string }
+  settings: { drawStyle: 'classic' | 'medical' | 'bold' | 'soft'; translit: boolean; reduceMotion: boolean; holdToRecord: boolean; arabicScale: number; welcomed: boolean; lastLetter?: string }
 }
 
 const KEY = 'qm-state-v1'
@@ -15,7 +15,7 @@ const prefersReduced = typeof window !== 'undefined' && window.matchMedia?.('(pr
 const initial: State = {
   letters: {},
   trainer: {},
-  settings: { translit: true, reduceMotion: !!prefersReduced, holdToRecord: false, arabicScale: 1, welcomed: false },
+  settings: { drawStyle: 'classic', translit: true, reduceMotion: !!prefersReduced, holdToRecord: false, arabicScale: 1, welcomed: false },
 }
 
 function load(): State {

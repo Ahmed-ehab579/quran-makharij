@@ -80,6 +80,7 @@ export function Chain({ syl, active = -1, word }: { syl: Syl[]; active?: number;
 }
 
 export function StepScreen({ pattern, step }: { pattern: Pattern; step: Step }) {
+  const drawStyle = useStore((s) => s.settings.drawStyle)
   const [i, setI] = useState(0)
   const [score, setScore] = useState(0)
   const [answered, setAnswered] = useState<null | boolean>(null)
@@ -157,7 +158,7 @@ export function StepScreen({ pattern, step }: { pattern: Pattern; step: Step }) 
         <Chain syl={item.syl} active={active} word={isWord} />
         {item.ref && <p className="muted small">{item.ref} · check against the muṣḥaf</p>}
         <div className="mini-tract">
-          <VocalTract pose={pose} heavy={!!heavyNow} layers={{ heavy: false }} className="mini" title="Back of the tongue rising and falling" />
+          <VocalTract style={drawStyle} pose={pose} heavy={!!heavyNow} layers={{ heavy: false }} className="mini" title="Back of the tongue rising and falling" />
           <div className="mini-label">{heavyNow === null ? 'Tongue at rest' : <WeightBadge heavy={!!heavyNow} label={heavyNow ? 'Heavy: back lifts' : 'Light: back drops'} />}</div>
         </div>
 

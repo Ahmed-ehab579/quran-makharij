@@ -3,7 +3,7 @@ import VocalTract from '../vocal/VocalTract'
 import { buildTrack, keyframeTimes, sample } from '../vocal/timeline'
 import { Clip, Letter, SIFAT_INFO, byGlyph, clipsFor, isHeavy } from '../data/letters'
 import { Timing, getTiming, letterClipBase, playClip, stopAll } from '../audio'
-import { markLetter, useStore } from '../store'
+import { markLetter, setSetting, useStore } from '../store'
 import { Ar, DraftNote, PlaceholderTag, Sheet, TopBar, Translit, WeightBadge, go } from '../ui'
 
 type Speed = 1 | 0.75 | 0.5
@@ -20,6 +20,7 @@ export default function LetterScreen({ letter }: { letter: Letter }) {
   const [sifah, setSifah] = useState<string | null>(null)
   const [now, setNow] = useState(0)
   const reduce = useStore((s) => s.settings.reduceMotion)
+  const drawStyle = useStore((s) => s.settings.drawStyle)
   const raf = useRef(0)
   const run = useRef(0)
 
@@ -101,8 +102,15 @@ export default function LetterScreen({ letter }: { letter: Letter }) {
 
       <section className="hero" aria-label="How the letter is made">
         <div className="hero-glyph"><Ar size="glyph">{letter.glyph}</Ar></div>
-        <VocalTract pose={pose} highlight={[letter.makhraj]} layers={layers} heavy={heavyNow} flowing={flowing} t={now}
+        <VocalTract style={drawStyle} pose={pose} highlight={[letter.makhraj]} layers={layers} heavy={heavyNow} flowing={flowing} t={now}
           title={`${letter.name}: ${letter.frameText}`} className="tract" />
+        <div className="layer-toggles" role="group" aria-label="Drawing style">
+          {(['classic', 'medical', 'bold', 'soft'] as const).map((k, i) => (
+            <button key={k} className={`chip small ${drawStyle === k ? 'on' : ''}`} aria-pressed={drawStyle === k} onClick={() => setSetting('drawStyle', k)}>
+              {'ABCD'[i]}. {k === 'medical' ? 'Medical' : k[0].toUpperCase() + k.slice(1)}
+            </button>
+          ))}
+        </div>
         <div className="layer-toggles" role="group" aria-label="Diagram layers">
           {(['labels', 'airflow', 'voice', 'heavy'] as const).map((k) => (
             <button key={k} className={`chip small ${layers[k] ? 'on' : ''}`} aria-pressed={layers[k]} onClick={() => setLayers({ ...layers, [k]: !layers[k] })}>

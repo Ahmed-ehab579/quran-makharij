@@ -7,6 +7,7 @@ import { resetProgress, setSetting, useStore } from '../store'
 import { Ar, PlaceholderTag, Sheet, TabBar, TopBar, go } from '../ui'
 
 export function MapScreen() {
+  const drawStyle = useStore((x) => x.settings.drawStyle)
   const [zone, setZone] = useState<number | null>(null)
   const m = zone ? MAKHARIJ[zone] : null
   const pilot = zone ? LETTERS.filter((l) => l.makhraj === zone) : []
@@ -15,7 +16,7 @@ export function MapScreen() {
       <TopBar title="The 17 makharij" />
       <main className="pad">
         <p className="lead">Following Ibn al-Jazari. Tap a numbered area.</p>
-        <VocalTract pose={{ ...REST, velum: 0.5 }} map highlight={zone ? [zone] : []} onZone={setZone} className="tract map" title="Map of the 17 makharij" />
+        <VocalTract style={drawStyle} pose={{ ...REST, velum: 0.5 }} map highlight={zone ? [zone] : []} onZone={setZone} className="tract map" title="Map of the 17 makharij" />
         <ol className="legend">
           {Object.entries(MAKHARIJ).map(([n, z]) => (
             <li key={n}><button onClick={() => setZone(+n)}><b>{n}</b> {z.ar && <Ar size="sm">{z.ar}</Ar>} <span>{z.en}</span> <span className="muted">{/[a-z]/.test(z.letters) ? z.letters : <Ar size="sm">{z.letters}</Ar>}</span></button></li>
@@ -53,6 +54,11 @@ export function Settings() {
           <label className="set-row"><span>Arabic text size</span>
             <input type="range" min={0.8} max={1.6} step={0.1} value={s.arabicScale} onChange={(e) => setSetting('arabicScale', +e.target.value)} /></label>
           <div className="set-preview"><Ar size="lg">بِسْمِ</Ar></div>
+          <div className="set-row"><span>Drawing style</span>
+            <select value={s.drawStyle} onChange={(e) => setSetting('drawStyle', e.target.value as typeof s.drawStyle)}>
+              <option value="classic">A. Classic</option><option value="medical">B. Medical detail</option>
+              <option value="bold">C. Bold</option><option value="soft">D. Soft</option>
+            </select></div>
           <label className="set-row"><span>Transliteration</span><input type="checkbox" checked={s.translit} onChange={(e) => setSetting('translit', e.target.checked)} /></label>
           <label className="set-row"><span>Reduce motion</span><input type="checkbox" checked={s.reduceMotion} onChange={(e) => setSetting('reduceMotion', e.target.checked)} /></label>
           <label className="set-row"><span>Hold to record</span><input type="checkbox" checked={s.holdToRecord} onChange={(e) => setSetting('holdToRecord', e.target.checked)} /></label>
