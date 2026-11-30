@@ -6,7 +6,7 @@ const canvas = document.getElementById('c') as HTMLCanvasElement
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0xf3efe6)
+scene.background = new THREE.Color(0x1b2430)
 const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 5)
 scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a090, 1.6))
 const dl = new THREE.DirectionalLight(0xffffff, 1.4)
@@ -32,10 +32,22 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'models/speech-cut.glb', (g) =>
   g.scene.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
-    m.material = new THREE.MeshStandardMaterial({
-      color: COLORS[Object.keys(COLORS).find((k) => m.name.startsWith(k.replace(/ /g, '_')) || m.name.startsWith(k)) ?? ''] ?? 0xe8d8c8, roughness: 0.55, side: THREE.DoubleSide,
-    })
-    if (m.name.startsWith('Tongue')) tongue = m
+    const mn = (m.material as THREE.Material).name || ''
+    const grp = mn.split('_')[0]
+    let mat: THREE.Material
+    if (grp === 'bone') {
+      mat = new THREE.MeshPhysicalMaterial({ color: 0xcfe6f2, roughness: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })
+    } else if (grp === 'nasal') {
+      mat = new THREE.MeshStandardMaterial({ color: 0xcc6a66, roughness: 0.4, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })
+    } else {
+      const col: Record<string, number> = { tongue: 0xd9566a, palate: 0xe39a8e, pharynx: 0xb8584e, larynx: 0xe8cf8a, trachea: 0xb9d0e0, teeth: 0xf8f6ee }
+      mat = new THREE.MeshStandardMaterial({ color: col[grp] ?? 0xe8c0b0, roughness: 0.45, side: THREE.DoubleSide })
+      if (mn.includes('Gingiva')) (mat as THREE.MeshStandardMaterial).color.set(0xd9726f)
+      if (mn.includes('Epiglottis')) (mat as THREE.MeshStandardMaterial).color.set(0xe8c862)
+    }
+    m.material = mat
+    if (grp === 'bone' || grp === 'nasal') m.renderOrder = 2
+    if (mn.startsWith('tongue')) tongue = m
   })
   scene.add(g.scene)
   cam.position.set(c.x + Math.max(size.x, size.y, size.z) * 3.2, c.y, c.z)
