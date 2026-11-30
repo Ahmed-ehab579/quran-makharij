@@ -14,3 +14,8 @@
 
 Not used yet (planned for the 3D view later): BodyParts3D / Z-Anatomy, CC BY-SA,
 which requires credit and sharing changes to the model under the same licence.
+
+## Z-Anatomy (test page only, lab-za.html)
+Anatomy meshes (tongue, soft palate, uvula, pharynx, epiglottis) are simplified from Z-Anatomy
+(https://github.com/LluisV/Z-Anatomy), licensed CC BY-SA 4.0. Our simplified copy
+(`public/models/speech-cut.glb`) is shared under the same licence. Tongue poses are our own deformations.

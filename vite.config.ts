@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   base: '/quran-makharij/',
   define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },
-  build: { rollupOptions: { input: { main: 'index.html', lab3d: 'lab3d.html' } } },
+  build: { rollupOptions: { input: { main: 'index.html', lab3d: 'lab3d.html', labza: 'lab-za.html' } } },
   plugins: [
     react(),
     VitePWA({

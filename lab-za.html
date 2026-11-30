@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Z-Anatomy cut test (not part of the app)</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #f3efe6; font-family: system-ui, sans-serif; overflow: hidden; }
+      #c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+      #ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.9); }
+      #ui .row { display: flex; gap: 6px; justify-content: center; margin: 4px 0; }
+      button { border: 1px solid #cfc7b5; background: #fff; border-radius: 10px; padding: 8px 14px; min-height: 44px; font-size: 16px; }
+      button.on { background: #0f3d3a; color: #fff; border-color: #0f3d3a; }
+      #top { position: fixed; top: 0; left: 0; right: 0; padding: 8px 12px; background: #0f3d3a; color: #fff; font-size: 14px; }
+      #note { font-size: 12px; text-align: center; color: #555; }
+    </style>
+  </head>
+  <body>
+    <div id="top"><b>Test page:</b> real-anatomy cut (Z-Anatomy, CC BY-SA 4.0). Drag to rotate, pinch to zoom.</div>
+    <canvas id="c"></canvas>
+    <div id="ui">
+      <div class="row" id="poses"></div>
+      <div id="note">Prototype. Tongue poses are approximate. Not part of the app.</div>
+    </div>
+    <script type="module" src="/src/labza.ts"></script>
+  </body>
+</html>
